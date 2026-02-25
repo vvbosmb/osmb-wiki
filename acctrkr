@@ -1,0 +1,71 @@
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('⚔ OSRS')
+    .addItem('Refresh All Skills', 'refreshSkills')
+    .addToUi();
+
+  // Auto-refresh on open
+  refreshSkills();
+}
+
+function refreshSkills() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var acct = ss.getSheetByName('Accounts');
+  var skills = ss.getSheetByName('Skills');
+
+  var range = acct.getRange('E2:E31');
+  var values = range.getValues();
+
+  var row = 2;
+  for (var i = 0; i < values.length; i++) {
+    var username = values[i][0].toString().trim();
+    if (!username) continue;
+
+    skills.getRange(row, 2).setValue(username);
+
+    var data = fetchPlayer(username);
+
+    if (!data) {
+      skills.getRange(row, 3, 1, 25).setValue('GG');
+      skills.getRange(row, 3, 1, 25).setFontColor('#E74C3C');
+      row++;
+      continue;
+    }
+
+    skills.getRange(row, 2).setValue(data.name);
+
+    for (var s = 0; s < data.skills.length; s++) {
+      var col = 3 + s;
+      var lvl = data.skills[s].level;
+      var cell = skills.getRange(row, col);
+      cell.setValue(lvl);
+
+      if (lvl === 99) {
+        cell.setFontColor('#FFB000').setFontWeight('bold');
+      } else if (lvl >= 70) {
+        cell.setFontColor('#3DDC84').setFontWeight('normal');
+      } else {
+        cell.setFontColor('#C0C0C0').setFontWeight('normal');
+      }
+    }
+    row++;
+  }
+
+  for (var r = row; r <= 36; r++) {
+    skills.getRange(r, 2).setValue('');
+    skills.getRange(r, 3, 1, 25).setValue('');
+  }
+}
+
+function fetchPlayer(username) {
+  var url = 'https://secure.runescape.com/m=hiscore_oldschool/index_lite.json?player=' + encodeURIComponent(username);
+  try {
+    var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) return null;
+    var text = resp.getContentText();
+    if (text.indexOf('"skills"') === -1) return null;
+    return JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+}
